@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FinalBoard · Comm. Eng. Study Planner</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1e33'/%3E%3Cpath d='M32 22v28M24 50h16M32 22l-8 28M32 22l8 28' stroke='%2322d3ee' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='18' r='4' fill='%2334d399'/%3E%3Cpath d='M20 12a16 16 0 0 0 0 12M44 12a16 16 0 0 1 0 12' stroke='%2334d399' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="bg-grid"></div>
+<svg class="bg-wave" viewBox="0 0 1200 200" preserveAspectRatio="none" aria-hidden="true">
+  <path class="w1" d="M0 100 Q 75 20 150 100 T 300 100 T 450 100 T 600 100 T 750 100 T 900 100 T 1050 100 T 1200 100"/>
+  <path class="w2" d="M0 100 Q 50 160 100 100 T 200 100 T 300 100 T 400 100 T 500 100 T 600 100 T 700 100 T 800 100 T 900 100 T 1000 100 T 1100 100 T 1200 100"/>
+</svg>
+
+<!-- AUTH -->
+<main id="auth" class="auth-wrap" hidden>
+  <section class="auth-card card">
+    <div class="auth-top">
+      <button class="btn ghost sm" data-a="toggleLang" id="authLang"></button>
+      <button class="btn ghost sm" data-a="toggleTheme" id="authTheme"></button>
+    </div>
+    <div class="logo big" id="authLogo"></div>
+    <h1 id="authTitle"></h1>
+    <p class="muted" id="authSub"></p>
+    <form id="authForm" autocomplete="on">
+      <label><span data-i="username"></span><input name="u" required minlength="3" maxlength="24" autocomplete="username"></label>
+      <label><span data-i="password"></span><input name="p" type="password" required minlength="4" autocomplete="current-password"></label>
+      <label id="confirmRow" hidden><span data-i="confirm"></span><input name="p2" type="password" autocomplete="new-password"></label>
+      <div class="err" id="authErr"></div>
+      <button class="btn primary wide" id="authBtn"></button>
+    </form>
+    <button class="link" data-a="authSwitch" id="authSwitch"></button>
+    <p class="tiny muted" data-i="authNote"></p>
+  </section>
+</main>
+
+<!-- APP -->
+<div id="app" class="app" hidden>
+  <aside class="side" id="side">
+    <div class="logo" id="sideLogo"></div>
+    <nav id="nav"></nav>
+    <div class="side-foot">
+      <div class="user-chip"><span class="avatar" id="avatar"></span><span id="uname"></span></div>
+      <button class="btn ghost sm wide" data-a="logout" data-i="logout"></button>
+    </div>
+  </aside>
+  <div class="main">
+    <header class="top">
+      <button class="btn ghost icon menu-btn" data-a="toggleSide" aria-label="menu">☰</button>
+      <h2 id="pageTitle"></h2>
+      <div class="top-actions">
+        <button class="btn ghost sm" data-a="toggleLang" id="langBtn"></button>
+        <button class="btn ghost sm" data-a="toggleTheme" id="themeBtn"></button>
+      </div>
+    </header>
+    <section id="view" class="view"></section>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
