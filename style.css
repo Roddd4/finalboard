@@ -152,3 +152,22 @@ table.t{width:100%;border-collapse:collapse;font-size:.88rem}table.t th,table.t 
   .day{min-height:54px;font-size:.68rem;padding:3px}
   .pomo .time{font-size:2.8rem}
 }
+
+/* ---- fun light background ---- */
+.bgfx{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.bgfx i{position:absolute;border-radius:50%;filter:blur(70px);opacity:.28;animation:drift 26s ease-in-out infinite alternate}
+.bgfx .b1{width:46vmax;height:46vmax;background:#7c5cff;top:-14vmax;inset-inline-start:-10vmax}
+.bgfx .b2{width:38vmax;height:38vmax;background:#19c3b1;bottom:-12vmax;inset-inline-end:-8vmax;animation-duration:32s;animation-delay:-8s}
+.bgfx .b3{width:28vmax;height:28vmax;background:#ff7a8a;top:38%;inset-inline-end:22%;opacity:.16;animation-duration:38s;animation-delay:-16s}
+[data-theme=light] .bgfx i{opacity:.34}
+@keyframes drift{from{transform:translate(0,0) scale(1)}to{transform:translate(6vmax,4vmax) scale(1.15)}}
+.bgfx .doodle{position:absolute;inset:0;opacity:.07;background-size:220px 220px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M20 60q15-26 30 0t30 0t30 0'/%3E%3Cpath d='M130 40a22 22 0 0 1 0 28M138 34a32 32 0 0 1 0 40'/%3E%3Ccircle cx='124' cy='54' r='3' fill='%23ffffff'/%3E%3Cpath d='M60 150v34M48 184h24M60 150l-10 34M60 150l10 34'/%3E%3Cpath d='M48 140a16 16 0 0 1 0 -14M72 140a16 16 0 0 0 0 -14'/%3E%3Cpath d='M150 160h40M150 176h26M150 192h34'/%3E%3C/svg%3E")}
+[data-theme=light] .bgfx .doodle{filter:invert(1);opacity:.06}
+@media(prefers-reduced-motion:reduce){.bgfx i{animation:none}}
+/* ---- todo / focus ---- */
+.todo-head{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.qa{display:flex;gap:8px;flex-wrap:wrap}.qa input[name=text]{flex:1;min-width:180px}
+.item .mv{background:none;border:1px solid var(--gb);color:var(--muted);border-radius:99px;padding:2px 10px;font-size:.75rem;cursor:pointer}.item .mv:hover{color:var(--text);border-color:var(--text)}
+.bigring{position:relative;width:min(300px,78vw);margin:6px auto 14px}.bigring svg{width:100%;height:auto}
+.bigring .time{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--mono);font-size:clamp(2.6rem,9vw,3.6rem);font-weight:600;letter-spacing:2px}
+.dots{display:flex;gap:6px;justify-content:center;margin-top:6px}.dots i{width:10px;height:10px;border-radius:50%;background:var(--track)}.dots i.on{background:var(--ring)}

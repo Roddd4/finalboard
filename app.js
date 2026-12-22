@@ -10,6 +10,8 @@ const TR = {
   authNote:['Accounts and data are stored only in this browser/device.','الحسابات والبيانات بتتخزن في المتصفح/الجهاز ده بس.'],
   errExists:['Username already taken','اسم المستخدم موجود بالفعل'], errBad:['Wrong username or password','اسم المستخدم أو كلمة المرور غلط'], errMatch:['Passwords do not match','كلمتا المرور غير متطابقتين'],
   welcomeTitle:['Welcome back','أهلاً بيك'], regTitle:['Create your account','أنشئ حسابك'],
+  todo:['To-Do','المهام'], focus:['Pomodoro','بومودورو'], subjTab:['Subjects','المواد'],
+  fAll:['All','الكل'], fActive:['Active','متبقية'], fDone:['Done','تمت'], toTomorrow:['Tomorrow','بكرة'], toToday:['Today','النهاردة'], clearDone:['Clear done','امسح المنتهية'], carried:['Carried over','متأجلة من قبل'], todoTitle:['Daily to-do','قايمة اليوم'], allClear:['All clear! 🎉','خلصت كل حاجة! 🎉'], longBrk:['Long break','راحة طويلة'], longMin:['Long break (min)','راحة طويلة (د)'], sound:['Sound','الصوت'], sessionsToday:['Sessions today','جلسات النهاردة'], focusToday:['Focus today (min)','تركيز النهاردة (د)'], cycleOf:['4 sessions → long break','4 جلسات ← راحة طويلة'],
   home:['Home','الرئيسية'], day:['Day','اليوم'], plan:['Plan','الخطة'], study:['Study','المذاكرة'], me:['Me','أنا'], settings:['Settings','الإعدادات'],
   weekly:['Week','الأسبوع'], biweekly:['2 Weeks','أسبوعين'], monthly:['Month','الشهر'],
   timer:['Focus','تركيز'], timetable:['Timetable','الجدول'], cards:['Flashcards','فلاش كاردز'], formulas:['Formulas','القوانين'], notes:['Notes','ملاحظات'],
@@ -77,8 +79,8 @@ const shortLabel = d => d.toLocaleDateString(locale(), { day: 'numeric', month: 
 const num = n => Number(n).toLocaleString(locale());
 
 // ---------- state & storage ----------
-const S = { user: null, data: null, lang: 'ar', theme: 'dark', route: 'home', tab: { plan: 'weekly', study: 'timer', me: 'year' }, date: todayStr(), off: { weekly: 0, biweekly: 0, monthly: 0 }, authMode: 'login', cardFlip: false, editNote: null, noteQ: '', gcat: 'all', addHabit: false, mm: 0 };
-const defData = () => ({ tasks: [], moods: {}, goals: [], subjects: [], sessions: [], habits: [], notes: [], cards: [], timetable: [], dayNotes: {}, settings: { focus: 25, brk: 5, currency: 'EGP' }, ygoals: [], money: [], lists: [], year: { line: '' }, seeded: false });
+const S = { user: null, data: null, lang: 'ar', theme: 'dark', route: 'home', tab: { plan: 'weekly', study: 'subjTab', me: 'year' }, todoF: 'all', date: todayStr(), off: { weekly: 0, biweekly: 0, monthly: 0 }, authMode: 'login', cardFlip: false, editNote: null, noteQ: '', gcat: 'all', addHabit: false, mm: 0 };
+const defData = () => ({ tasks: [], moods: {}, goals: [], subjects: [], sessions: [], habits: [], notes: [], cards: [], timetable: [], dayNotes: {}, settings: { focus: 25, brk: 5, long: 15, sound: true, currency: 'EGP' }, ygoals: [], money: [], lists: [], year: { line: '' }, seeded: false });
 const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const lsSet = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 const save = () => { if (S.user) lsSet('fb_data_' + S.user, S.data); };
@@ -112,10 +114,10 @@ function streak() { let n = 0, d = new Date(); const act = ds => minutesOn(ds) >
 const daysUntil = ds => Math.ceil((parse(ds) - parse(todayStr())) / 864e5);
 
 // ---------- navigation ----------
-const NAV = [['home', '🏠'], ['day', '☀️'], ['plan', '🗓️'], ['study', '🎓'], ['me', '👤']];
+const NAV = [['home', '🏠'], ['day', '☀️'], ['todo', '✅'], ['focus', '⏱️'], ['plan', '🗓️'], ['study', '🎓'], ['me', '👤']];
 const TABS = {
   plan: [['weekly'], ['biweekly'], ['monthly']],
-  study: [['timer'], ['timetable'], ['cards'], ['formulas'], ['notes']],
+  study: [['subjTab'], ['timetable'], ['cards'], ['formulas'], ['notes']],
   me: [['year'], ['goals'], ['habits'], ['money'], ['lists'], ['mood']],
 };
 const pills = r => TABS[r] ? `<div class="pills">${TABS[r].map(([k]) => `<button class="${S.tab[r] === k ? 'on' : ''}" data-a="tab" data-r="${r}" data-id="${k}">${t(k)}</button>`).join('')}</div>` : '';
@@ -212,33 +214,63 @@ function vPeriod(type) {
 const vPlan = () => pills('plan') + vPeriod(S.tab.plan);
 
 // ---------- STUDY ----------
-const P = { mode: 'focus', remaining: 25 * 60, running: false, end: 0, subject: '', timer: null };
-const pomoLen = () => (P.mode === 'focus' ? D().settings.focus : D().settings.brk) * 60;
+const P = { mode: 'focus', remaining: 25 * 60, running: false, end: 0, subject: '', timer: null, count: 0 };
+const modeMin = m => m === 'focus' ? D().settings.focus : m === 'long' ? D().settings.long : D().settings.brk;
+const pomoLen = () => modeMin(P.mode) * 60;
 const mmss = s => `${pad(Math.floor(s / 60))}:${pad(Math.floor(s % 60))}`;
-function beep() { try { const c = new (window.AudioContext || window.webkitAudioContext)(), o = c.createOscillator(), g = c.createGain(); o.connect(g); g.connect(c.destination); o.frequency.value = 880; g.gain.value = .15; o.start(); setTimeout(() => { o.stop(); c.close(); }, 600); } catch {} }
+function beep() { if (!D().settings.sound) return; try { const c = new (window.AudioContext || window.webkitAudioContext)(), o = c.createOscillator(), g = c.createGain(); o.connect(g); g.connect(c.destination); o.frequency.value = 880; g.gain.value = .15; o.start(); setTimeout(() => { o.stop(); c.close(); }, 600); } catch {} }
+const ARC = 2 * Math.PI * 112;
+function pomoPaint() {
+  const el = $('#pomoTime'), arc = $('#pomoArc'), full = pomoLen();
+  if (el) el.textContent = mmss(P.remaining);
+  if (arc) arc.setAttribute('stroke-dashoffset', ARC * (P.remaining / full));
+  if (P.running) document.title = `${mmss(P.remaining)} · ${t('appName')}`;
+}
 function pomoTick() {
   if (!P.running) return;
-  P.remaining = Math.max(0, (P.end - Date.now()) / 1000); const el = $('#pomoTime'); if (el) el.textContent = mmss(P.remaining);
-  if (P.remaining <= 0) { P.running = false; clearInterval(P.timer); beep(); if (P.mode === 'focus') { D().sessions.push({ id: uid(), date: todayStr(), subject: P.subject, min: D().settings.focus }); save(); toast(t('sessionSaved')); } P.mode = P.mode === 'focus' ? 'brk' : 'focus'; P.remaining = pomoLen(); render(); }
+  P.remaining = Math.max(0, (P.end - Date.now()) / 1000); pomoPaint();
+  if (P.remaining <= 0) {
+    P.running = false; clearInterval(P.timer); beep();
+    if (P.mode === 'focus') { D().sessions.push({ id: uid(), date: todayStr(), subject: P.subject, min: D().settings.focus }); P.count++; save(); toast(t('sessionSaved')); P.mode = P.count % 4 === 0 ? 'long' : 'brk'; }
+    else P.mode = 'focus';
+    P.remaining = pomoLen(); document.title = `${t('appName')} · ${t('tagline')}`; render();
+  }
 }
-function vTimer() {
-  const now = new Date(), a = fmt(weekStart(now)), b = fmt(addDays(weekStart(now), 6));
+function vFocus() {
+  const td = todayStr(), ses = D().sessions.filter(s => s.date === td && s.min >= 1), now = new Date(), a = fmt(weekStart(now)), b = fmt(addDays(weekStart(now), 6));
   const per = D().subjects.map(s => ({ l: s.name.slice(0, 8), v: D().sessions.filter(x => x.subject === s.id && x.date >= a && x.date <= b).reduce((q, x) => q + x.min, 0) }));
-  const full = P.mode === 'focus' ? D().settings.focus * 60 : D().settings.brk * 60;
+  const full = pomoLen(), cyc = P.count % 4;
   return `<div class="grid g2">
-   <div class="card pomo"><div><span class="chip ${P.mode === 'focus' ? 'on' : ''}">${t('focusW')}</span><span class="chip ${P.mode === 'brk' ? 'on' : ''}">${t('brk')}</span></div>
-     <div class="time" id="pomoTime">${mmss(P.remaining)}</div>
-     <div class="bar" style="margin:0 auto 14px;max-width:300px"><i style="width:${Math.round((1 - P.remaining / full) * 100)}%"></i></div>
+   <div class="card pomo"><div><span class="chip ${P.mode === 'focus' ? 'on' : ''}">${t('focusW')}</span><span class="chip ${P.mode === 'brk' ? 'on' : ''}">${t('brk')}</span><span class="chip ${P.mode === 'long' ? 'on' : ''}">${t('longBrk')}</span></div>
+     <div class="bigring"><svg viewBox="0 0 250 250"><circle cx="125" cy="125" r="112" fill="none" stroke="var(--track)" stroke-width="10"/><circle id="pomoArc" cx="125" cy="125" r="112" fill="none" stroke="var(--ring)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${ARC}" stroke-dashoffset="${ARC * (P.remaining / full)}" transform="rotate(-90 125 125)" style="transition:stroke-dashoffset .3s linear"/></svg><div class="time" id="pomoTime">${mmss(P.remaining)}</div></div>
+     <div class="dots">${[0, 1, 2, 3].map(i => `<i class="${i < cyc ? 'on' : ''}"></i>`).join('')}</div><div class="tiny muted" style="margin-bottom:12px">${t('cycleOf')}</div>
      <label style="text-align:start">${t('subject')}<select data-c="pomoSubj">${subjOptions().replace(`value="${P.subject}"`, `value="${P.subject}" selected`)}</select></label>
-     <div class="row" style="justify-content:center"><button class="btn primary" data-a="pomoToggle">${P.running ? t('pause') : t('start')}</button><button class="btn" data-a="pomoReset">${t('reset')}</button></div>
-     <div class="row" style="margin-top:14px;text-align:start"><label class="grow">${t('focusMin')}<input type="number" min="1" max="120" value="${D().settings.focus}" data-c="setFocus"></label><label class="grow">${t('brkMin')}<input type="number" min="1" max="60" value="${D().settings.brk}" data-c="setBrk"></label></div></div>
+     <div class="row" style="justify-content:center"><button class="btn primary" data-a="pomoToggle">${P.running ? t('pause') : t('start')}</button><button class="btn" data-a="pomoReset">${t('reset')}</button><button class="btn" data-a="pomoSkip">⏭</button></div></div>
    <div class="grid">
-     <div class="card"><div class="ch">${t('subjects')}</div>
-       <form data-f="addSubject" class="row" style="margin-bottom:10px"><input class="grow" name="name" required placeholder="${t('subjName')}"><input type="date" name="exam" style="width:auto" title="${t('examDate')}"><input type="color" name="color" value="#7dd3fc"><button class="btn primary sm">${t('add')}</button></form>
-       ${D().subjects.length ? `<ul class="list">${D().subjects.map(s => `<li class="item"><span class="dot" style="background:${s.color}"></span><span class="tx">${esc(s.name)}</span>${s.exam ? `<span class="tag ${daysUntil(s.exam) <= 7 ? 'p-high' : 'p-low'}">${daysUntil(s.exam) >= 0 ? daysUntil(s.exam) + ' ' + t('daysLeft') : s.exam}</span>` : ''}<button class="x" data-a="delSubject" data-id="${s.id}">✕</button></li>`).join('')}</ul>` : `<div class="empty">${t('noSubjects')}</div>`}</div>
+     <div class="grid g2"><div class="card stat"><div><div class="v">${ses.length}</div><div class="l">${t('sessionsToday')}</div></div></div><div class="card stat"><div><div class="v">${num(minutesOn(td))}</div><div class="l">${t('focusToday')}</div></div></div></div>
+     <div class="card"><div class="row" style="text-align:start"><label class="grow">${t('focusMin')}<input type="number" min="1" max="120" value="${D().settings.focus}" data-c="setFocus"></label><label class="grow">${t('brkMin')}<input type="number" min="1" max="60" value="${D().settings.brk}" data-c="setBrk"></label><label class="grow">${t('longMin')}<input type="number" min="1" max="90" value="${D().settings.long}" data-c="setLong"></label></div>
+       <label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" ${D().settings.sound ? 'checked' : ''} data-c="setSound"> ${t('sound')}</label></div>
      <div class="card"><div class="ch">${t('logManual')}</div><form data-f="logStudy" class="row"><select name="subject" class="grow">${subjOptions()}</select><input name="min" type="number" min="1" max="600" required placeholder="${t('minutes')}" style="width:110px"><button class="btn primary sm">${t('log')}</button></form></div>
    </div></div>
    <div class="card"><div class="ch">${t('perSubject')}</div>${per.length ? bars(per) : `<div class="empty">—</div>`}</div>`;
+}
+function vSubjects() {
+  return `<div class="card"><div class="ch">${t('subjects')}</div>
+    <form data-f="addSubject" class="row" style="margin-bottom:10px"><input class="grow" name="name" required placeholder="${t('subjName')}"><input type="date" name="exam" style="width:auto" title="${t('examDate')}"><input type="color" name="color" value="#7dd3fc"><button class="btn primary sm">${t('add')}</button></form>
+    ${D().subjects.length ? `<ul class="list">${D().subjects.map(s => `<li class="item"><span class="dot" style="background:${s.color}"></span><span class="tx">${esc(s.name)}</span>${s.exam ? `<span class="tag ${daysUntil(s.exam) <= 7 ? 'p-high' : 'p-low'}">${daysUntil(s.exam) >= 0 ? daysUntil(s.exam) + ' ' + t('daysLeft') : s.exam}</span>` : ''}<button class="x" data-a="delSubject" data-id="${s.id}">✕</button></li>`).join('')}</ul>` : `<div class="empty">${t('noSubjects')}</div>`}</div>`;
+}
+function vTodo() {
+  const ds = S.date, td = todayStr(), tk = tasksOn(ds), f = S.todoF, p = dayProgress(ds);
+  const shown = sortTasks(tk).filter(x => f === 'all' || (f === 'done' ? x.done : !x.done));
+  const old = ds === td ? D().tasks.filter(x => !x.done && x.date < td).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 30) : [];
+  const tomorrow = fmt(addDays(parse(ds), 1));
+  const row = (x, carried) => `<li class="item ${x.done ? 'done' : ''}"><input type="checkbox" ${x.done ? 'checked' : ''} data-a="toggleTask" data-id="${x.id}"><span class="tx">${esc(x.text)}${carried ? ` <span class="tiny muted">· ${shortLabel(parse(x.date))}</span>` : ''}</span>${x.subject ? `<span class="tag" style="color:${subjColor(x.subject)}">${esc(subjName(x.subject))}</span>` : ''}<span class="tag p-${x.prio || 'mid'}">${t(x.prio || 'mid')}</span>${carried ? `<button class="mv" data-a="moveTask" data-id="${x.id}" data-d="${td}">${t('toToday')}</button>` : `<button class="mv" data-a="moveTask" data-id="${x.id}" data-d="${tomorrow}">${t('toTomorrow')} →</button>`}<button class="x" data-a="delTask" data-id="${x.id}">✕</button></li>`;
+  return `<div class="card"><div class="todo-head">${ring(p.total ? tk.length ? tk.filter(x => x.done).length / tk.length * 100 : 0 : 0, 72, 6)}<div style="flex:1;min-width:160px"><div class="ch" style="margin:0;font-size:1.3rem">${t('todoTitle')}</div><div class="muted">${dateLabel(parse(ds))} · ${tk.filter(x => x.done).length}/${tk.length}</div></div>
+      <div class="row"><button class="btn sm" data-a="dayShift" data-id="-1">‹</button><button class="btn sm" data-a="dayToday">${t('todayBtn')}</button><button class="btn sm" data-a="dayShift" data-id="1">›</button></div></div></div>
+   <div class="card"><form data-f="addTask" class="qa"><input name="text" required placeholder="${t('taskPh')}" autofocus><select name="subject" style="width:auto">${subjOptions()}</select><select name="prio" style="width:auto"><option value="mid">${t('mid')}</option><option value="high">${t('high')}</option><option value="low">${t('low')}</option></select><button class="btn primary">${t('addTask')}</button></form></div>
+   <div class="row between"><div class="chips">${[['all', 'fAll'], ['active', 'fActive'], ['done', 'fDone']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-a="todoF" data-id="${k}">${t(l)}</button>`).join('')}</div>${tk.some(x => x.done) ? `<button class="btn sm" data-a="clearDone">${t('clearDone')}</button>` : ''}</div>
+   <div class="card"><ul class="list">${shown.length ? shown.map(x => row(x, false)).join('') : `<li class="empty">${tk.length && f !== 'done' ? t('allClear') : t('noTasks')}</li>`}</ul></div>
+   ${old.length ? `<div class="card"><div class="ch">${t('carried')} <span class="muted tiny">${old.length}</span></div><ul class="list">${old.map(x => row(x, true)).join('')}</ul></div>` : ''}`;
 }
 function vTimetable() {
   const cols = [...Array(7)].map((_, i) => { const es = D().timetable.filter(e => e.day === i).sort((a, b) => a.start.localeCompare(b.start));
@@ -297,7 +329,7 @@ function vNotes() {
    <div class="card"><div class="ch">${t('notes')}</div><input placeholder="${t('search')}" value="${esc(S.noteQ)}" data-c="noteQ" style="margin-bottom:10px">
     <ul class="list">${list.length ? list.map(n => `<li class="item" style="align-items:flex-start"><span class="tx"><b>${esc(n.title)}</b><br><span class="tiny muted">${n.date}</span><br>${esc(n.body).replace(/\n/g, '<br>')}</span><button class="btn sm" data-a="editNote" data-id="${n.id}">${t('edit')}</button><button class="x" data-a="delNote" data-id="${n.id}">✕</button></li>`).join('') : `<li class="empty">—</li>`}</ul></div></div>`;
 }
-const vStudy = () => pills('study') + ({ timer: vTimer, timetable: vTimetable, cards: vCards, formulas: vFormulas, notes: vNotes }[S.tab.study])();
+const vStudy = () => pills('study') + ({ subjTab: vSubjects, timetable: vTimetable, cards: vCards, formulas: vFormulas, notes: vNotes }[S.tab.study])();
 
 // ---------- ME ----------
 function vYear() {
@@ -356,7 +388,7 @@ function vSettings() {
     <div class="ch" style="margin-top:18px">${t('wipe')}</div><button class="btn danger" data-a="wipe">${t('wipe')}</button></div></div>`;
 }
 
-const VIEWS = { home: vHome, day: vDay, plan: vPlan, study: vStudy, me: vMe, settings: vSettings };
+const VIEWS = { home: vHome, day: vDay, todo: vTodo, focus: vFocus, plan: vPlan, study: vStudy, me: vMe, settings: vSettings };
 function applyShell() {
   const h = document.documentElement; h.lang = S.lang; h.dir = isAr() ? 'rtl' : 'ltr'; h.dataset.theme = S.theme; document.title = `${t('appName')} · ${t('tagline')}`;
   document.querySelectorAll('[data-i]').forEach(e => e.textContent = t(e.dataset.i));
@@ -376,7 +408,7 @@ function render() {
 function showAuth() { S.user = null; $('#app').hidden = true; $('#auth').hidden = false; render(); }
 function showApp() { $('#auth').hidden = true; $('#app').hidden = false; render(); }
 function openUser(u) {
-  S.user = u; const d = Object.assign(defData(), lsGet('fb_data_' + u, {})); d.settings = Object.assign({ focus: 25, brk: 5, currency: 'EGP' }, d.settings); d.year = d.year || { line: '' };
+  S.user = u; const d = Object.assign(defData(), lsGet('fb_data_' + u, {})); d.settings = Object.assign({ focus: 25, brk: 5, long: 15, sound: true, currency: 'EGP' }, d.settings); d.year = d.year || { line: '' };
   d.habits.forEach((h, i) => { h.icon = h.icon || '⭐'; h.color = h.color || COLORS[i % COLORS.length]; h.days = h.days || {}; });
   if (!d.seeded) { if (!d.habits.length) d.habits = SEED_HABITS.map(([icon, en, ar, c]) => ({ id: uid(), icon, name: en, n: { en, ar }, color: COLORS[c], days: {} })); d.seeded = true; }
   S.data = d; save(); localStorage.setItem('fb_session', u); P.running = false; P.mode = 'focus'; P.remaining = pomoLen(); S.route = 'home'; showApp();
@@ -406,6 +438,10 @@ const A = {
   toggleHab: el => { const h = D().habits.find(i => i.id === el.dataset.id), d = el.dataset.d; h.days[d] ? delete h.days[d] : h.days[d] = true; save(); render(); },
   toggleAddHabit: () => { S.addHabit = !S.addHabit; render(); }, delHabit: el => { D().habits = D().habits.filter(i => i.id !== el.dataset.id); save(); render(); },
   pomoToggle: () => { if (P.running) { P.remaining = Math.max(0, (P.end - Date.now()) / 1000); P.running = false; clearInterval(P.timer); } else { P.running = true; P.end = Date.now() + P.remaining * 1000; P.timer = setInterval(pomoTick, 300); } render(); },
+  moveTask: el => { D().tasks.find(i => i.id === el.dataset.id).date = el.dataset.d; save(); render(); },
+  todoF: el => { S.todoF = el.dataset.id; render(); },
+  clearDone: () => { D().tasks = D().tasks.filter(x => !(x.date === S.date && x.done)); save(); render(); },
+  pomoSkip: () => { P.running = false; clearInterval(P.timer); P.mode = P.mode === 'focus' ? 'brk' : 'focus'; P.remaining = pomoLen(); render(); },
   pomoReset: () => { P.running = false; clearInterval(P.timer); P.remaining = pomoLen(); render(); },
   delSubject: el => { D().subjects = D().subjects.filter(i => i.id !== el.dataset.id); save(); render(); },
   delTT: el => { D().timetable = D().timetable.filter(i => i.id !== el.dataset.id); save(); render(); },
@@ -447,7 +483,8 @@ document.addEventListener('change', e => {
   if (c === 'pickDay' && el.value) { S.date = el.value; render(); }
   if (c === 'mfield') { const m = D().moods[S.date] = D().moods[S.date] || {}; m[el.dataset.k] = el.value === '' ? undefined : +el.value; save(); }
   if (c === 'pomoSubj') P.subject = el.value;
-  if (c === 'setFocus' || c === 'setBrk') { D().settings[c === 'setFocus' ? 'focus' : 'brk'] = Math.max(1, +el.value || 25); save(); if (!P.running) { P.remaining = pomoLen(); render(); } }
+  if (c === 'setSound') { D().settings.sound = el.checked; save(); }
+  if (c === 'setFocus' || c === 'setBrk' || c === 'setLong') { D().settings[c === 'setFocus' ? 'focus' : c === 'setBrk' ? 'brk' : 'long'] = Math.max(1, +el.value || 25); save(); if (!P.running) { P.remaining = pomoLen(); render(); } }
   if (c === 'currency') { D().settings.currency = el.value.trim() || 'EGP'; save(); }
   if (c === 'import' && el.files[0]) el.files[0].text().then(txt => { try { S.data = Object.assign(defData(), JSON.parse(txt)); S.data.seeded = true; save(); toast(t('imported')); render(); } catch { toast('Invalid file'); } });
 });
